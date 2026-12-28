@@ -1,7 +1,8 @@
 # Afterrain
 
-**Current phase:** 5. Reservations, starting now.
-**Done:** phase 4, foundation: Next.js app (JavaScript, Tailwind), Supabase project, database tables and access rules (SQL run by hand in Supabase, copy in `supabase/migrations`; the reserve test has not been run yet), login and account pages with email confirmation off. Sign-up, login and logout work on the live site.
+**Current phase:** 6. Visuals. **Next: the 3D bottle**, on its own, tested on a real phone (build order step 3).
+**Done:** phase 4, foundation: Next.js app (JavaScript, Tailwind), Supabase project, database tables and access rules (SQL run by hand in Supabase, copy in `supabase/migrations`), login and account pages with email confirmation off. Sign-up, login and logout work on the live site.
+**Done:** phase 5, features on plain pages: reservations and the admin page (`/admin`) are done and tested, and the race test passed.
 **Live:** https://afterrain-vf4j.vercel.app/
 **Process:** the `site-playbook` skill
 
@@ -124,8 +125,20 @@ Normal page sections with no live 3D. Strong type, space, and still pictures tak
   `<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a>`
 - Some email scanners open links early, which shows "link expired". If so, switch to typed codes (`{{ .Token }}`).
 
+## Running the race test again
+`scripts/race-test.mjs` sends ten new accounts after the last bottle at once. It writes to the real database, so `npm test` skips it.
+
+1. In the Supabase SQL editor, leave exactly 1 bottle in the test drop:
+   `update public.drops set stock = reserved + 1 where name = 'Race test';`
+2. If there is no drop with that name, add one. The old date keeps it off the site, which shows the latest `opens_at`:
+   `insert into public.drops (name, opens_at, stock) values ('Race test', '2020-01-01', 1);`
+3. From the project folder: `node --env-file=.env.local scripts/race-test.mjs`
+4. Every line should say `PASS`.
+
+- Each run leaves up to ten `racetest-...@example.com` accounts in Supabase.
+- It needs "Confirm email" off. Once that is turned on for launch, the test stops at the first sign-up.
+
 ## Review fixes for later
-- With reservations: run the "1 bottle left" test on `reserve`, and make someone who already has a bottle get `already_reserved`, not `sold_out`, when it is sold out.
 - With the design: separate log in and sign up modes, so password managers offer a new password at sign-up.
 
 ## Build order

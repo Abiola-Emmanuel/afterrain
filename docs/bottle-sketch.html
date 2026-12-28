@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Afterrain, river stone bottle sketch</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400&display=block" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#1b2522;overflow:hidden;font:400 15px/1.4 Outfit,sans-serif;color:#dfe7e0}
+canvas{position:fixed;inset:0;touch-action:pan-y;cursor:grab}
+p{position:fixed;left:24px;bottom:24px;margin:0;color:#a9b8af}
+button{position:fixed;right:24px;bottom:18px;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid #dfe7e055;background:#1b2522cc;color:inherit;font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #dfe7e0;outline-offset:3px}
+nav{position:fixed;left:24px;right:12px;top:20px;display:flex;flex-wrap:wrap;gap:8px;z-index:1}nav a{min-height:44px;padding:0 18px;display:flex;align-items:center;border-radius:22px;border:1px solid #dfe7e055;background:#1b2522cc;color:inherit;text-decoration:none}nav i{width:14px;height:14px;border-radius:50%;margin-right:8px;box-shadow:0 0 0 1px #0004}nav a[aria-current]{background:#dfe7e0;color:#1b2522}nav a:focus-visible{outline:2px solid #dfe7e0;outline-offset:3px}@media(max-width:500px){nav{left:12px}nav a{padding:0 14px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script></head>
+<body><nav aria-label="Colour"><a href="?c=mist"><i style="background:#b5d3df"></i>Mist</a><a href="?c=storm"><i style="background:#6d9ad0"></i>Storm blue</a><a href="?c=dusk"><i style="background:#ab8bd6"></i>Violet dusk</a><a href="?c=clay"><i style="background:#e0906c"></i>Wet clay</a><a href="?c=moss"><i style="background:#8fb3a0"></i>Moss</a></nav><p>Drag to turn</p><button id="b" aria-pressed="false">Clear the rain</button>
+<script type="module">
+import * as T from 'three';
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const kind=['block','slim'].find(k=>location.search==='?s='+k)||'stone';const PAL={"mist":["Mist","#b4c0c5","#84939b","#4d5b64","#b5d3df","#ffffff"],"storm":["Storm blue","#4d6685","#24354e","#0d1524","#6d9ad0","#e4ecf6"],"dusk":["Violet dusk","#6f5c80","#3a2e4a","#16111f","#ab8bd6","#efe6f5"],"clay":["Wet clay","#925f4b","#4d2f26","#1c110d","#e0906c","#f8e8df"],"moss":["Moss","#566b61","#2c3a34","#111815","#8fb3a0","#e3ebe4"]},pick=new URLSearchParams(location.search).get('c'),pal=Object.hasOwn(PAL,pick)?pick:'dusk',[,c0,c1,c2,cl,cw]=PAL[pal];document.querySelector(`nav a[href="?c=${pal}"]`).setAttribute('aria-current','page');
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1;document.body.prepend(R.domElement);
+R.domElement.setAttribute('role','img');R.domElement.setAttribute('aria-label','A glass perfume bottle wet with rain');
+const S=new T.Scene(),C=new T.PerspectiveCamera(24,1,.1,60);
+// room of soft lights for the reflections
+const room=new T.Scene();room.background=new T.Color(0x0b100e);
+const pane=(w,h,x,y,z,c,k)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k),side:2}));m.position.set(x,y,z);m.lookAt(0,0,0);room.add(m)};
+pane(5,3,-3,6,3,0xe6f2ec,3.6);pane(1.4,7,6,1,1.5,0xdcebe4,6);pane(.7,6,-6,0,2,0xcfe3da,5);pane(6,1,0,3,-6,0xd8efe4,5);pane(8,3,0,-5,3,0x40544b,.6);
+S.environment=new T.PMREMGenerator(R).fromScene(room,.03).texture;
+// backdrop with the word the glass bends
+await document.fonts.load('300 100px Outfit');
+const cv=document.createElement('canvas');cv.width=2048;cv.height=1152;const x=cv.getContext('2d');
+const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
+function back(w){const mix=(a,b)=>'#'+new T.Color(a).lerp(new T.Color(b),w).getHexString();
+ const g=x.createRadialGradient(1024,560,40,1024,560,1150);g.addColorStop(0,mix(c0,'#c08f55'));g.addColorStop(.45,mix(c1,'#6b5236'));g.addColorStop(1,mix(c2,'#221c13'));
+ x.fillStyle=g;x.fillRect(0,0,2048,1152);x.fillStyle=mix(cw,'#fff3dc');x.font='300 186px Outfit';x.textAlign='center';x.textBaseline='middle';x.fillText('AFTERRAIN',1024,560);tex.needsUpdate=true}
+back(0);
+const wall=new T.Mesh(new T.PlaneGeometry(16,9),new T.MeshBasicMaterial({map:tex,toneMapped:false}));wall.position.z=-3.2;S.add(wall);
+const key=new T.DirectionalLight(0xeef7f2,1.6);key.position.set(-3,5,4);S.add(key);
+// the stone: an uneven, flattened pebble with a foot to stand on
+const stone=(v,k=1,top=9)=>{let{x:a,y:b,z:c}=v;const f=1+.07*b-.05*b*b;let X=(a*1.36*f+.07*b*b*Math.sign(1))*k,Y=b*1.02*k+.05*a*k,Z=c*.66*(1-.09*b)*k;
+ const foot=-.86*k-(k<1?-.03:0);if(Y<foot)Y=foot-(foot-Y)*.12;if(Y>top)Y=top;return v.set(X,Y,Z)};
+const pw=Math.pow,ab=Math.abs;
+// rounded box: m rounds the plan, n rounds top and bottom
+const box=(v,m,n,w,h,d)=>{const a=pw(pw(ab(v.x),m)+pw(ab(v.z),m),1/m),q=pw(pw(a,n)+pw(ab(v.y),n),-1/n);return v.set(v.x*q*w,v.y*q*h,v.z*q*d)};
+const K={stone:{top:1.02,level:.6,nx:.07},block:{m:7,n:8,w:.98,h:.92,d:.5,cy:-.01,wall:.14,base:.2,top:.9,level:.5,nx:0,cap:[7,7,.36,.27,.36]},slim:{m:2.5,n:7,w:.54,h:1.06,d:.42,cy:.12,wall:.09,base:.2,top:1.17,level:.72,nx:0,cap:[2.5,7,.25,.26,.25]}}[kind];
+const form=(v,k=1,top=9)=>{if(kind==='stone')return stone(v,k,top);const t=k<1?K.wall:0,b=k<1?K.base:0,hh=K.h-(t+b)/2;box(v,K.m,K.n,K.w-t,hh,K.d-t);v.y=Math.min(v.y+K.cy+(b-t)/2,top);return v};
+const shape=(k,top)=>{const g=new T.SphereGeometry(1,240,170),p=g.attributes.position,v=new T.Vector3();for(let i=0;i<p.count;i++){form(v.fromBufferAttribute(p,i),k,top);p.setXYZ(i,v.x,v.y,v.z)}g.computeVertexNormals();return g};
+const G=new T.Group();S.add(G);
+const liquid=new T.MeshPhysicalMaterial({transmission:1,roughness:.02,ior:1.4,thickness:1.5,color:0xdfeee5,attenuationColor:new T.Color(0x8fb3a0),attenuationDistance:6,envMapIntensity:.16,specularIntensity:.6});
+G.add(new T.Mesh(shape(.87,K.level),liquid));
+G.add(new T.Mesh(shape(1),new T.MeshPhysicalMaterial({color:0,roughness:.03,transparent:true,blending:T.AdditiveBlending,depthWrite:false,envMapIntensity:1,clearcoat:1,clearcoatRoughness:.02})));
+const rim=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{c:{value:new T.Color(0xd9ebe1)}},vertexShader:'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',fragmentShader:'uniform vec3 c;varying vec3 n,v;void main(){float f=1.-abs(dot(normalize(n),normalize(v)));float band=smoothstep(.35,.8,f)*(1.-smoothstep(.8,1.,f)),edge=smoothstep(.72,1.,f);gl_FragColor=vec4(mix(vec3(.05,.09,.075),c*.8,edge),band*.42+edge*.62);}'});
+const rimMesh=new T.Mesh(shape(1),rim);rimMesh.renderOrder=1;G.add(rimMesh);
+const metal=new T.MeshStandardMaterial({color:0xb9c0b8,metalness:1,roughness:.24});
+const nx=K.nx,dy=K.top-1.02;const ring=(r1,r2,h,y,m)=>{const o=new T.Mesh(new T.CylinderGeometry(r1,r2,h,72),m);o.position.set(nx,y+dy,0);G.add(o);return o};
+ring(.27,.3,.1,1.0,metal);ring(.235,.235,.12,1.1,metal);
+ring(.018,.018,K.top+.62,(K.top-.62)/2-dy,new T.MeshStandardMaterial({color:0xdde6df,roughness:.4}));
+// cap: a smaller dark pebble
+const cg=new T.SphereGeometry(1,120,90),cp=cg.attributes.position;if(K.cap){const v=new T.Vector3();for(let i=0;i<cp.count;i++){box(v.fromBufferAttribute(cp,i),...K.cap);cp.setXYZ(i,v.x,v.y,v.z)}}else for(let i=0;i<cp.count;i++){const a=cp.getX(i),b=cp.getY(i),c=cp.getZ(i),n=1+.018*Math.sin(a*2.6+1)*Math.cos(c*2.9+b*1.7);cp.setXYZ(i,a*.43*n*(1+.08*b),Math.max(b,-.72)*.25*n+.03*a,c*.36*n)}cg.computeVertexNormals();
+const cap=new T.Mesh(cg,new T.MeshPhysicalMaterial({color:0x39423e,roughness:.55,clearcoat:.55,clearcoatRoughness:.25}));cap.position.set(nx,K.cap?1.14+dy+K.cap[3]:1.32,0);G.add(cap);
+// drops sitting on the glass
+const N=420,drops=new T.InstancedMesh(new T.SphereGeometry(1,18,14),new T.MeshPhysicalMaterial({transmission:1,roughness:0,ior:1.33,thickness:.12,envMapIntensity:1.5,specularIntensity:1}),N);G.add(drops);
+const D=[];for(let t=0;D.length<N&&t<9000;t++){const u=rnd()*Math.PI*2,h=1.75*rnd()-.8,s=.011+.042*Math.pow(rnd(),3.2);if(D.some(d=>Math.hypot((d.u-u)*1.1,d.h-h)<(d.s+s)*1.15))continue;D.push({u,h,s,run:s>.03&&rnd()<.45?.03+.05*rnd():0})}
+const o=new T.Object3D(),P=new T.Vector3(),A=new T.Vector3(),B=new T.Vector3(),n=new T.Vector3(),Z=new T.Vector3(0,0,1);
+const at=(u,h,v)=>{const r=Math.sqrt(Math.max(0,1-h*h));return form(v.set(Math.cos(u)*r,h,Math.sin(u)*r))};
+function place(wet){D.forEach((d,i)=>{at(d.u,d.h,P);at(d.u+.01,d.h,A).sub(P);at(d.u,d.h+.01,B).sub(P);n.crossVectors(B,A).normalize();if(n.dot(P)<0)n.negate();o.position.copy(P);o.quaternion.setFromUnitVectors(Z,n);const s=d.s*wet;o.scale.set(s,s*(d.run?1.25:1.06),s*.5);o.updateMatrix();drops.setMatrixAt(i,o.matrix)});drops.instanceMatrix.needsUpdate=true}
+// soft shadow
+const sc=document.createElement('canvas');sc.width=sc.height=256;const sx=sc.getContext('2d'),sg=sx.createRadialGradient(128,128,0,128,128,128);sg.addColorStop(0,'rgba(5,9,7,.8)');sg.addColorStop(.5,'rgba(5,9,7,.35)');sg.addColorStop(1,'rgba(5,9,7,0)');sx.fillStyle=sg;sx.fillRect(0,0,256,256);
+const sh=new T.Mesh(new T.PlaneGeometry({stone:4,block:3.4,slim:2.3}[kind],.55),new T.MeshBasicMaterial({map:new T.CanvasTexture(sc),transparent:true,depthWrite:false}));sh.position.set(0,-.93,-.8);S.add(sh);
+// rain
+const M=150,rain=new T.InstancedMesh(new T.PlaneGeometry(.006,.34),new T.MeshBasicMaterial({color:0xdcebe3,transparent:true,opacity:.2,depthWrite:false}),M);S.add(rain);
+const Q=Array.from({length:M},()=>({x:rnd()*10-5,y:rnd()*7-3.5,z:rnd()*3.4-2.6,v:5+rnd()*3}));
+let yaw=-.35,vy=0,drag=null,W=0,target=0,painted=0;
+addEventListener('pointerdown',e=>{if(e.target===R.domElement)drag=e.clientX});addEventListener('pointerup',()=>drag=null);addEventListener('pointercancel',()=>drag=null);
+addEventListener('pointermove',e=>{if(drag!==null){vy=(e.clientX-drag)*.008;yaw+=vy;drag=e.clientX}});
+b.onclick=()=>{target=target?0:1;b.textContent=target?'Bring back the rain':'Clear the rain';b.setAttribute('aria-pressed',!!target)};
+const size=()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.position.set(0,.45,C.aspect<1?Math.min(17,8.2/C.aspect):8.6);C.lookAt(0,.22,0);C.updateProjectionMatrix();wall.scale.setScalar(Math.max(1.02,C.aspect/1.75))};addEventListener('resize',size);size();
+const cool=new T.Color(cl),warm=new T.Color(0xeaa552),kc=new T.Color(0xeef7f2),kw=new T.Color(0xffdcae);
+let last=performance.now();R.setAnimationLoop(t=>{const dt=Math.min((t-last)/1000,.05);last=t;W+=(target-W)*(1-Math.exp(-dt*1.6));
+ if(Math.abs(W-painted)>.02){painted=W;back(W)}
+ liquid.attenuationColor.lerpColors(cool,warm,W);key.color.lerpColors(kc,kw,W);key.intensity=1.6+W;rain.material.opacity=.2*(1-W);
+ if(drag===null){yaw+=vy;vy*=.94;if(!still)yaw+=Math.sin(t*.0005)*.0009}
+ G.rotation.y=yaw;if(!still)for(const d of D)if(d.run){d.h-=d.run*dt;if(d.h<-.8)d.h=.93}
+ place(1-.55*W);
+ Q.forEach((r,i)=>{if(!still)r.y-=r.v*dt;if(r.y<-3.5)r.y=3.5;o.position.set(r.x,r.y,r.z);o.quaternion.identity();o.scale.set(1,1,1);o.updateMatrix();rain.setMatrixAt(i,o.matrix)});rain.instanceMatrix.needsUpdate=true;
+ R.render(S,C)});
+</script></body></html>
