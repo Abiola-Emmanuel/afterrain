@@ -1,6 +1,8 @@
 # Afterrain
 
-**Current phase:** 4. Foundation. Done: Next.js app (JavaScript, Tailwind), Supabase project created, packages installed, keys in the env file, database tables and access rules (SQL run by hand in Supabase, copy in `supabase/migrations`; the reserve test has not been run yet). Login and account pages built with email confirmation off; not yet tried by hand.
+**Current phase:** 5. Reservations, starting now.
+**Done:** phase 4, foundation: Next.js app (JavaScript, Tailwind), Supabase project, database tables and access rules (SQL run by hand in Supabase, copy in `supabase/migrations`; the reserve test has not been run yet), login and account pages with email confirmation off. Sign-up, login and logout work on the live site.
+**Live:** https://afterrain-vf4j.vercel.app/
 **Process:** the `site-playbook` skill
 
 ## Brief
