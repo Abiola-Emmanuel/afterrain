@@ -1,6 +1,6 @@
 # Afterrain
 
-**Current phase:** 3. Plan (waiting for approval)
+**Current phase:** 4. Foundation. Done: Next.js app (JavaScript, Tailwind), Supabase project created, packages installed, keys in the env file, database tables and access rules (SQL run by hand in Supabase, copy in `supabase/migrations`; the reserve test has not been run yet). Login and account pages built with email confirmation off; not yet tried by hand.
 **Process:** the `site-playbook` skill
 
 ## Brief
@@ -38,7 +38,7 @@ The parts catalogue is empty, so everything here is new. Expected to be saved af
 |---|---|
 | `/` | Show the bottle and get the visitor to reserve |
 | `/login` | Sign up or log in, then return to where they were |
-| `/reset-password` | Set a new password from an emailed link |
+| `/reset-password` | Set a new password from an emailed link (before launch) |
 | `/account` | "My reservations", and log out |
 | `/admin` | Add or edit a drop, set stock, see reservations. Admins only |
 
@@ -71,21 +71,60 @@ With 1 bottle left, two users reserve at the same moment: exactly one succeeds. 
 
 ## Look
 - **Mood:** wet, quiet, green.
-- **Reference:** not chosen. The user picks from the motionsites examples.
+- **Reference:** Auvane (motionsites `3d-website-builder`), chosen by the user. A product rises from its case, turns, opens and closes on scroll.
 - **Signature:** the giant word AFTERRAIN seen through wet glass.
 
-### The scroll (draft, depends on the reference)
+### The scroll (approved for now)
 | Scene | Bottle | Page says |
 |---|---|---|
-| 1. Rain | Upright, covered in drops, cool grey-green light, AFTERRAIN bending behind it | What it is, countdown, reserve button |
-| 2. The scent | Turns slowly while drops run down | Wet stone, fig leaf, vetiver |
-| 3. The clearing | Rain stops, light warms, liquid glows | 90 bottles, made once |
-| 4. The drop | Settles to one side | Live count, countdown, reserve button |
+| 1. The box | A dark box opens and the bottle lifts out, wet with rain | What it is, countdown, reserve button |
+| 2. The glass | Turns slowly while drops run down | Rain, held in glass |
+| 3. The scent | Comes apart: cap, spray head, liquid | Wet stone, fig leaf, vetiver |
+| 4. The drop | Closes again and rests inside a ring that shows bottles left | Live count, reserve button |
 
+### After the scroll (approved)
+Normal page sections with no live 3D. Strong type, space, and still pictures taken from our own bottle scene. Motion is limited to a soft fade as a section enters.
+
+| Section | What it tells | Design idea |
+|---|---|---|
+| 1. The scent | Top, heart and base notes, and how it changes over the day | Three wide rows, one per note, each with its own colour from the rain-to-warm palette |
+| 2. The bottle | Size, strength, materials, numbered 1 to 90 | Large still of the bottle on one side, a quiet spec list on the other |
+| 3. How the drop works | Sign up, reserve, what happens next | Three short numbered steps |
+| 4. Questions | One per person, no payment yet, cancelling | A simple list that opens on click |
+| 5. Last call | Bottles left and the reserve button again | Big number, one button, then the footer |
+
+- Auvane is one fixed screen with nothing after it. Ours must release the page after scene 4 and scroll normally from there. Its auto-glide between scenes stops at that point too.
+- The 3D stops drawing once it is off screen.
+
+### Rules for the page
 - Headlines, count and buttons are real HTML. Text the glass bends is also in the HTML for screen readers.
 - Phones get their own layout: bottle on top, text below, fewer drops.
 - A still picture shows while the 3D loads, and stays if 3D is unavailable.
 - The live count refreshes every 10 seconds.
+
+## Must do before launch
+"Confirm email" is off in Supabase for now, so nothing sends email.
+
+- [ ] **Email confirmation:** turn "Confirm email" back on. The link in the email logs the person in. After sign-up, show "check your email" (today the form would wrongly say the account couldn't be created). A sign-up with an existing email must look the same as a new one.
+- [ ] **Password reset:** "forgot password" on `/login` (same message whether or not the email has an account) and a `/reset-password` page.
+- [ ] Clear messages for an unconfirmed email and an expired link.
+
+### Email setup notes (checked against Supabase docs, 2026-12-28)
+- Free projects created on or after 3 June 2026 cannot edit email templates on the built-in sender. It also only emails Supabase team members, 2 per hour. So connect our own sender.
+- **Gmail** (free, no domain): a separate account for Afterrain, 2-Step Verification on, then an app password at https://myaccount.google.com/apppasswords.
+- Supabase, Authentication SMTP settings: host `smtp.gmail.com`, port `465`, username and sender = the Gmail address, password = the app password (never in the repo), sender name `Afterrain`. Limit becomes 30 per hour.
+- Email provider: "Confirm email" on, minimum password length 8.
+- URL configuration: Site URL `http://localhost:3000`, redirect URL `http://localhost:3000/**`. At launch use the live address for both.
+- Code: a `/auth/confirm` route that calls `verifyOtp({ type, token_hash })`. Pass `emailRedirectTo` = `/auth/confirm?next=/account` and reset `redirectTo` = `/auth/confirm?next=/reset-password` (full addresses). Check `next` with `safeNext`.
+- Template "Confirm signup", subject `Confirm your Afterrain account`:
+  `<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Confirm and log in</a>`
+- Template "Reset password", subject `Reset your Afterrain password`:
+  `<a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a>`
+- Some email scanners open links early, which shows "link expired". If so, switch to typed codes (`{{ .Token }}`).
+
+## Review fixes for later
+- With reservations: run the "1 bottle left" test on `reserve`, and make someone who already has a bottle get `already_reserved`, not `sold_out`, when it is sold out.
+- With the design: separate log in and sign up modes, so password managers offer a new password at sign-up.
 
 ## Build order
 1. Foundation: git, app skeleton, Supabase tables and rules, login, live link
@@ -104,10 +143,11 @@ We build together, one step at a time.
 - **Claude:** explains each step, writes code only after a go-ahead.
 
 ## Open questions
-- Which design reference?
 - Is the name free to use? Not checked. Check before selling anything or buying a domain.
-- Supabase project: not created yet.
+- Product details (size, strength, final scent notes): still to be written.
 
 ## Decisions
 - 2026-12-28: name is Afterrain.
 - 2026-12-28: brief approved. First drop is 90 bottles and opens 7 days after launch.
+- 2026-12-28: design reference is Auvane.
+- 2026-12-28: plan approved: four scroll scenes, then five calm sections.
