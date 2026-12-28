@@ -1,11 +1,12 @@
 // The 3D bottle. Loaded only by bottle.js, and only in the browser.
 import * as THREE from "three";
-import { TRAVEL, createSharpness, mix, pose, story } from "./story";
+import { REST, TALL, TRAVEL, createSharpness, mix, pose, spring, story } from "./story";
 
 const { Color, Group, InstancedMesh, Mesh, Vector3 } = THREE;
 const WALL_Z = -3.2;
 const LEVEL = 0.6; // top of the liquid
 const YAW = -0.35; // resting angle
+const BOX = { width: 3.3, depth: 1.9, height: 1.18, top: -0.15, scale: 0.8 };
 const GOLD = "#ff9d12"; // the glow of the warm side
 
 // [rain, warm]
@@ -134,7 +135,9 @@ function release(root) {
 // ---------- the stage ----------
 
 // Resolves once the first picture is drawn. Everything is freed when signal aborts.
-export async function createStage({ box, driver, font, signal, onStats, onLost }) {
+// progress(): how far the page is scrolled, 0 to 1. onPoints: where the spray head, cap and liquid
+// are on screen, in pixels, on every frame while the bottle is open.
+export async function createStage({ box, progress, font, signal, onPoints, onLost }) {
   await Promise.race([
     document.fonts.load(`300 100px ${font}`, "AFTERRAIN"),
     new Promise((resolve) => setTimeout(resolve, 3000)), // carry on in a fallback font
@@ -148,7 +151,6 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 60);
-  const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const phone = Math.min(screen.width, screen.height) < 600;
   const rnd = random(7);
   let raf = 0;
@@ -187,14 +189,14 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
     new THREE.PlaneGeometry(1, 1),
     new THREE.ShaderMaterial({
       toneMapped: false,
-      uniforms: { ...wallColors, map: { value: null }, size: { value: new THREE.Vector2() } },
+      uniforms: { ...wallColors, shown: { value: 1 }, map: { value: null }, size: { value: new THREE.Vector2() } },
       vertexShader: "varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `uniform sampler2D map;uniform vec3 middle,body,edge,word;uniform vec2 size;varying vec2 p;
+      fragmentShader: `uniform sampler2D map;uniform vec3 middle,body,edge,word;uniform vec2 size;uniform float shown;varying vec2 p;
         void main(){
           float r=length((p-.5)*size)/9.;
           vec3 c=r<.45?mix(middle,body,r/.45):mix(body,edge,min(1.,(r-.45)/.55));
           c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.99,78.23)))*43758.5)-.5)/255.; // hides banding
-          c=mix(c,word,texture2D(map,p).r);
+          c=mix(c,word,texture2D(map,p).r*shown);
           gl_FragColor=vec4(pow(max(c,0.),vec3(2.2)),1.);
           #include <colorspace_fragment>
         }`,
@@ -529,6 +531,48 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
   );
   shadow.position.set(0, -0.93, -0.8);
 
+  // The box: dark walls, and a lid in two halves that open to the sides. Its top edge is at y = 0.
+  const chest = new Group();
+  chest.scale.setScalar(BOX.scale);
+  scene.add(chest);
+  const lacquer = new THREE.MeshPhysicalMaterial({
+    color: "#3b2f50", roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.35, envMapIntensity: 1.4,
+  });
+  const lining = new THREE.MeshStandardMaterial({ color: "#5a477c", roughness: 0.9 });
+  const slab = (w, d, height, corner, hole) => {
+    const outline = (Kind, inset) => {
+      const [x, z, c] = [w / 2 - inset, d / 2 - inset, corner - inset];
+      return new Kind()
+        .moveTo(c - x, -z).lineTo(x - c, -z).quadraticCurveTo(x, -z, x, c - z)
+        .lineTo(x, z - c).quadraticCurveTo(x, z, x - c, z)
+        .lineTo(c - x, z).quadraticCurveTo(-x, z, -x, z - c)
+        .lineTo(-x, c - z).quadraticCurveTo(-x, -z, c - x, -z);
+    };
+    const shape = outline(THREE.Shape, 0.02);
+    if (hole) shape.holes.push(outline(THREE.Path, hole));
+    const bevel = { bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3 };
+    return new THREE.ExtrudeGeometry(shape, { depth: height - 0.04, curveSegments: 16, ...bevel }).rotateX(-Math.PI / 2);
+  };
+  add(slab(BOX.width, BOX.depth, BOX.height, 0.3, 0.12), lacquer, chest).position.y = -BOX.height;
+  add(slab(BOX.width - 0.2, BOX.depth - 0.2, 0.05, 0.22), lining, chest).position.y = -0.7;
+  add(slab(BOX.width + 0.02, BOX.depth + 0.02, 0.05, 0.31, 0.13), metal, chest).position.y = -0.1;
+  const mark = add(
+    new THREE.PlaneGeometry(NUMBER.width, NUMBER.height),
+    new THREE.MeshBasicMaterial({ map: numberMap, transparent: true, depthWrite: false, opacity: 0.7 }),
+    chest,
+    2,
+  );
+  mark.position.set(0, -0.62, BOX.depth / 2 + 0.01);
+  const flaps = [-1, 1].map((side) => {
+    const flap = new Group();
+    flap.position.x = (side * BOX.width) / 2;
+    const half = BOX.width / 2 - 0.01;
+    add(slab(half, BOX.depth, 0.09, 0.12), lacquer, flap).position.set((-side * half) / 2, 0.02, 0);
+    add(slab(half - 0.16, BOX.depth - 0.16, 0.03, 0.08), lining, flap).position.set((-side * half) / 2, 0, 0);
+    chest.add(flap);
+    return { flap, side };
+  });
+
   // Rain. The graphics card moves it.
   const streaks = phone ? 80 : 150;
   const rainGeometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(0.006, 0.34));
@@ -592,19 +636,24 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
     sized = `${w}x${h}`;
     const aspect = w / h;
     camera.aspect = aspect;
-    camera.position.set(0, 0.45, aspect < 0.95 ? Math.min(17, 8.2 / aspect) : 8.6);
+    const tall = aspect < TALL;
+    const up = tall ? 0.13 : 0;
+    camera.position.set(0, 0.45, tall ? Math.min(17, Math.max(14, 8.2 / aspect)) : 8.6);
     camera.lookAt(0, 0.22, 0);
+    camera.setViewOffset(w, h, 0, up * h, w, h);
     camera.updateProjectionMatrix();
     const per = 2 * Math.tan(THREE.MathUtils.degToRad(12));
     view.height = camera.position.z * per;
     view.width = view.height * aspect;
     const away = camera.position.z - WALL_Z;
     const height = away * per * 1.06;
+    // Phones: the picture moves up to leave room for the text, so the wall must reach lower.
+    const wallHeight = height * (1 + 2 * up);
     wall.position.set(0, 0.45 - (0.23 * away) / camera.position.z, WALL_Z);
-    wall.scale.set(height * aspect, height, 1);
-    wall.material.uniforms.size.value.set(height * aspect, height);
-    rain.material.uniforms.tall.value = Math.max(7, height * 1.1);
-    drawWord(aspect < 0.95, height * aspect, height);
+    wall.scale.set(height * aspect, wallHeight, 1);
+    wall.material.uniforms.size.value.set(height * aspect, wallHeight);
+    rain.material.uniforms.tall.value = Math.max(7, wallHeight * 1.1);
+    drawWord(tall, height * aspect, wallHeight);
   }
 
   // ---------- each frame ----------
@@ -618,8 +667,10 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
   const mouse = { x: 0, y: 0, toX: 0, toY: 0 };
   let time = 0;
 
+  const spots2d = [[parts.spray, 1.29], [parts.cap, 1.32], [parts.liquid, 0]];
   function paint(values) {
     const { turn, warm } = values;
+    wall.material.uniforms.shown.value = values.word;
     for (const [name, uniform] of raw) tint(name, uniform.value, warm);
     const gold = 1 - (1 - warm) ** 3; // the liquid turns before the background does
     rimColors.glow.value = warm;
@@ -646,7 +697,8 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
     lean.position.set(x, y, 0);
     lean.scale.setScalar(scale);
     lean.rotation.set(mouse.y * 0.035, mouse.x * 0.05, -angle);
-    body.rotation.y = YAW + turn * Math.PI * 2 + drag.value + Math.sin(time * 0.5) * 0.035;
+    body.rotation.y = YAW + turn * Math.PI * 2 + drag.value * values.sink + // turned by hand, it would poke through the box
+       Math.sin(time * 0.5) * 0.035;
     const float = Math.sin(time * 1.1) * 0.02;
     parts.cap.position.y = (TRAVEL.cap + float) * values.cap;
     parts.spray.position.y = (TRAVEL.spray + Math.sin(time * 1.1 + 1.3) * 0.02) * values.spray;
@@ -654,12 +706,23 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
     hollow.material.uniforms.strength.value = 0.75 * values.liquid;
     skin.material.uniforms.strength.value = 0.8 * values.liquid;
     neck.visible = values.spray > 0;
-    shadow.material.opacity = 1 - open;
-    shadow.visible = open < 1;
+    shadow.material.opacity = (1 - open) * values.settle * (1 - values.ring);
+    shadow.visible = shadow.material.opacity > 0;
+    chest.visible = values.sink < 1;
+    chest.position.y = BOX.top - values.sink * view.height;
+    chest.rotation.copy(lean.rotation);
+    for (const { flap, side } of flaps) flap.rotation.z = -side * mix(1.25, 2.3, values.flaps);
     renderer.render(scene, camera);
+    if (open > 0)
+      onPoints(
+        spots2d.map(([part, height]) => {
+          part.localToWorld(point.set(0.07, height, 0)).project(camera);
+          return [((point.x + 1) / 2) * box.clientWidth, ((1 - point.y) / 2) * box.clientHeight];
+        }),
+      );
   }
 
-  // Turned by hand: rolls on a little after release. Moving a slider brings it back to the front.
+  // Turned by hand: rolls on a little after release. Scrolling brings it back to the front.
   function turnByHand(dt) {
     if (drag.from !== null) return true;
     if (drag.home !== null) {
@@ -676,52 +739,37 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
     return drag.speed !== 0;
   }
 
+  // Turns back to the front by the shortest way.
+  function faceFront() {
+    if (drag.value !== 0) drag.home = Math.round(drag.value / (Math.PI * 2)) * Math.PI * 2;
+    drag.speed = 0;
+  }
+
+  const scroll = { value: 0, speed: 0 };
+  let target = 0;
   let visible = false;
   let last = 0;
-  let dirty = true;
-  let frames = 0;
-  let since = 0;
   function loop(now) {
     raf = requestAnimationFrame(loop);
     const ms = last ? now - last : 0;
     last = now;
-    if (calm.matches) {
-      // Reduced motion: draw only when the visitor changed something.
-      drag.speed = 0;
-      if (drag.home !== null) drag.value = drag.home = 0;
-      drag.home = null;
-      mouse.x = mouse.y = time = 0;
-      if (driver.update(0, true) || dirty) {
-        dirty = false;
-        paint(driver.values);
-        onStats({ fps: null, ratio: sharpness.ratio });
-      }
-      since = 0;
-      return;
-    }
     const dt = Math.min(ms / 1000, 0.05);
     time += dt;
     slide(dt);
     const ease = 1 - Math.exp(-dt * 4);
     mouse.x += (mouse.toX - mouse.x) * ease;
     mouse.y += (mouse.toY - mouse.y) * ease;
-    const moving = [driver.update(dt), turnByHand(dt)].includes(true);
+    const before = target;
+    target = progress();
+    if (target !== before) faceFront();
+    spring(scroll, target, dt);
+    const moving = [scroll.value !== target, turnByHand(dt)].includes(true);
     if (ms && sharpness.frame(ms, !moving)) fit();
-    paint(driver.values);
-
-    if (!since) {
-      since = now;
-      frames = 0;
-    } else if (++frames && now - since >= 500) {
-      onStats({ fps: Math.round((frames * 1000) / (now - since)), ratio: sharpness.ratio });
-      since = now;
-      frames = 0;
-    }
+    paint(story(scroll.value));
   }
   function wake() {
     cancelAnimationFrame(raf);
-    last = since = 0;
-    dirty = true;
+    last = 0;
     if (visible && !document.hidden) raf = requestAnimationFrame(loop);
   }
 
@@ -734,18 +782,17 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
   await renderer.compileAsync(scene, camera);
   signal.throwIfAborted();
   // Draw every main position once, so the first scroll does not stutter.
-  for (const p of [0.25, 0.55, 0.74, 1, 0]) {
+  for (const p of [0.12, 0.25, 0.55, ...REST]) {
     paint(story(p));
     await pause();
     signal.throwIfAborted();
   }
   // Time the heaviest positions, and lower the sharpness before anyone sees it.
-  // Reduced motion draws single pictures, so it can stay sharp.
   const gl = renderer.getContext();
   const pixel = new Uint8Array(4);
-  for (let round = 0; !calm.matches && round < 3 && sharpness.ratio > 0.8; round++) {
+  for (let round = 0; round < 3 && sharpness.ratio > 0.8; round++) {
     const times = [];
-    for (const p of [0, 0.74])
+    for (const p of [REST[0], REST[2]])
       for (let i = 0; i < 5; i++) {
         const start = performance.now();
         paint(story(p));
@@ -761,8 +808,8 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
   }
   if (gl.isContextLost()) throw new Error("The graphics context was lost");
 
-  driver.update(0, calm.matches);
-  paint(driver.values);
+  scroll.value = target = progress(); // the page may already be scrolled
+  paint(story(scroll.value));
   box.append(canvas);
 
   // ---------- input ----------
@@ -782,7 +829,6 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
     drag.speed = Math.max(-8, Math.min(8, mix(drag.speed, move / seconds, 0.5)));
     drag.from = event.clientX;
     drag.at = event.timeStamp;
-    dirty = true;
   });
   const drop = (event) => {
     if (drag.from === null || !event.isPrimary) return;
@@ -799,11 +845,10 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
   });
   listen(document, "pointerleave", () => (mouse.toX = mouse.toY = 0));
   listen(document, "visibilitychange", wake);
-  listen(calm, "change", wake);
 
   const sizes = new ResizeObserver(() => {
     fit();
-    paint(driver.values); // resizing clears the canvas
+    paint(story(scroll.value)); // resizing clears the canvas
   });
   sizes.observe(box);
   const views = new IntersectionObserver(([entry]) => {
@@ -812,12 +857,4 @@ export async function createStage({ box, driver, font, signal, onStats, onLost }
   });
   views.observe(box);
   watchers.push(sizes, views);
-
-  return {
-    // Called when a slider moves: turn back to the front by the shortest way.
-    faceFront() {
-      if (drag.value !== 0) drag.home = Math.round(drag.value / (Math.PI * 2)) * Math.PI * 2;
-      drag.speed = 0;
-    },
-  };
 }

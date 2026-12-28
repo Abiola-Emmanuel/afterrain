@@ -1,6 +1,6 @@
 # Afterrain
 
-**Current phase:** 6. Visuals. The 3D bottle is built on its own page, `/bottle` (hidden from search engines). **Next: test it on a real phone** (build order step 3), then the landing page.
+**Current phase:** 6. Visuals. The bottle is on the homepage as a scroll story with four scenes; the `/bottle` test page is gone. **Next: test it on a real phone** (build order step 3), then the five calm sections.
 **Done:** phase 4, foundation: Next.js app (JavaScript, Tailwind), Supabase project, database tables and access rules (SQL run by hand in Supabase, copy in `supabase/migrations`), login and account pages with email confirmation off. Sign-up, login and logout work on the live site.
 **Done:** phase 5, features on plain pages: reservations and the admin page (`/admin`) are done and tested, and the race test passed.
 **Live:** https://afterrain-vf4j.vercel.app/
@@ -83,10 +83,10 @@ With 1 bottle left, two users reserve at the same moment: exactly one succeeds. 
 ### The scroll (approved for now)
 | Scene | Bottle | Page says |
 |---|---|---|
-| 1. The box | A dark box opens and the bottle lifts out, wet with rain | What it is, countdown, reserve button |
-| 2. The glass | Turns slowly while drops run down | Rain, held in glass |
-| 3. The scent | Comes apart: cap, spray head, liquid | Wet stone, violet leaf, vetiver |
-| 4. The drop | Closes again and rests inside a ring that shows bottles left | Live count, reserve button |
+| 1. The box | A dark box, its two lids already ajar, opens and the bottle lifts out, wet with rain | "The air after rain, in glass", countdown (or bottles left once open), reserve button |
+| 2. The glass | Turns slowly while drops run down | "Rain, held in glass" |
+| 3. The scent | Comes apart: cap, spray head, liquid | "What the rain leaves behind". Spray head: violet leaf. Cap: wet stone. Liquid: vetiver |
+| 4. The drop | Closes again and rests inside a ring that shows bottles left | "One bottle each", live count, reserve button |
 
 ### After the scroll (approved)
 Normal page sections with no live 3D. Strong type, space, and still pictures taken from our own bottle scene. Motion is limited to a soft fade as a section enters.
@@ -99,13 +99,13 @@ Normal page sections with no live 3D. Strong type, space, and still pictures tak
 | 4. Questions | One per person, no payment yet, cancelling | A simple list that opens on click |
 | 5. Last call | Bottles left and the reserve button again | Big number, one button, then the footer |
 
-- Auvane is one fixed screen with nothing after it. Ours must release the page after scene 4 and scroll normally from there. Its auto-glide between scenes stops at that point too.
+- Auvane is one fixed screen with nothing after it. Ours must release the page after scene 4 and scroll normally from there. Its auto-glide between scenes stops at that point too. Ours only glides on in the direction of travel. (The browser's own scroll snapping was tried and dropped: it pulled slow scrollers back to the top.)
 - The 3D stops drawing once it is off screen.
 
 ### Rules for the page
 - Headlines, count and buttons are real HTML. Text the glass bends is also in the HTML for screen readers.
 - Phones get their own layout: bottle on top, text below, fewer drops.
-- A still picture shows while the 3D loads, and stays if 3D is unavailable.
+- A still picture shows while the 3D loads, and stays if 3D is unavailable or the visitor prefers reduced motion. The same texts then change over it.
 - The live count refreshes every 10 seconds.
 
 ## Must do before launch

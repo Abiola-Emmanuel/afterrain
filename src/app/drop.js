@@ -31,9 +31,11 @@ async function fetchDrop() {
   return { drop, mine, loggedIn: Boolean(auth.session) };
 }
 
-const BUTTON = "block w-full rounded border p-3 text-center font-semibold disabled:opacity-50";
+const BUTTON =
+  "block w-full rounded-full border border-[#efe6f5] bg-[#efe6f5] p-3 short:p-2.5 text-center font-medium text-[#16111f] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ffd58a] disabled:border-[#efe6f5]/50 disabled:bg-[#16111f]/60 disabled:text-[#efe6f5]";
 
-export default function Drop() {
+// onDrop gets each fresh drop. last: the panel is in the last scene, which always shows the count.
+export default function Drop({ onDrop, last }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(0);
@@ -53,6 +55,7 @@ export default function Drop() {
       if (id !== latest.current) return; // a newer load has started
       setNow(Date.now());
       setData(result);
+      onDrop(result.drop);
       setFailed(false);
     } catch (error) {
       console.error("Drop load error:", error.code, error.message);
@@ -60,7 +63,7 @@ export default function Drop() {
     } finally {
       clearTimeout(timer);
     }
-  }, []);
+  }, [onDrop]);
 
   useEffect(() => {
     const refresh = () => {
@@ -122,17 +125,22 @@ export default function Drop() {
   const opensIn = drop ? Date.parse(drop.opens_at) - now : 0;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 short:gap-1">
       {failed && <p role="alert">Couldn&apos;t refresh. What you see may be out of date.</p>}
       {!drop ? (
         <p>There are no drops yet. Check back soon.</p>
       ) : (
         <>
-          <h2 className="text-xl font-semibold">{drop.name}</h2>
-          {opensIn > 0 && <p>Opens in {countdown(opensIn)}</p>}
-          <p>
-            {drop.stock - drop.reserved} of {drop.stock} bottles left
-          </p>
+          <h2 className="text-lg font-medium">{drop.name}</h2>
+          {opensIn > 0 && <p className="text-xl tabular-nums short:text-base">Opens in {countdown(opensIn)}</p>}
+          {(last || opensIn <= 0) && (
+            <p className="text-xl tabular-nums short:text-base">
+              {drop.stock - drop.reserved} of {drop.stock} bottles left
+            </p>
+          )}
+          {last && state !== "reserved" && state !== "sold_out" && (
+            <p className="text-balance">{state !== "opens_soon" && "Reserve yours now. "}There is nothing to pay today.</p>
+          )}
           {state === "login" ? (
             <Link className={BUTTON} href="/login?next=/">
               Log in to reserve
@@ -151,7 +159,7 @@ export default function Drop() {
           )}
         </>
       )}
-      <p role="status">{message}</p>
+      <p role="status" className="min-h-6">{message}</p>
     </div>
   );
 }

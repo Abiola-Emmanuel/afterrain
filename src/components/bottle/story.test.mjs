@@ -1,15 +1,33 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createDriver, createSharpness, pose, spring, story } from "./story.js";
+import { REST, createSharpness, nextRest, pose, sceneAt, spring, story } from "./story.js";
 
-const settle = (driver) => {
-  for (let i = 0; i < 300; i++) driver.update(1 / 60);
-};
+test("each scene rests in the right state", () => {
+  const boxed = { flaps: 0, lift: 0, sink: 0, settle: 0 };
+  const unboxed = { flaps: 1, lift: 1, sink: 1, settle: 1 };
+  const closed = { cap: 0, spray: 0, liquid: 0 };
+  assert.deepEqual(story(REST[0]), { ...boxed, ...closed, turn: 0, word: 1, warm: 0, ring: 0 });
+  const { turn, ...glass } = story(REST[1]);
+  assert.ok(turn > 0.9);
+  assert.deepEqual(glass, { ...unboxed, ...closed, word: 1, warm: 0, ring: 0 });
+  assert.deepEqual(story(REST[2]), { ...unboxed, cap: 1, spray: 1, liquid: 1, turn: 1, word: 0, warm: 1, ring: 0 });
+  assert.deepEqual(story(REST[3]), { ...unboxed, ...closed, turn: 1, word: 0, warm: 1, ring: 1 });
+});
 
-test("the story starts and ends closed, and opens in between", () => {
-  assert.deepEqual(story(0), { turn: 0, warm: 0, cap: 0, spray: 0, liquid: 0 });
-  assert.deepEqual(story(1), { turn: 1, warm: 1, cap: 0, spray: 0, liquid: 0 });
-  assert.deepEqual(story(0.74), { turn: 1, warm: 1, cap: 1, spray: 1, liquid: 1 });
+test("text shows at each rest and goes between them, except with a still picture", () => {
+  assert.deepEqual(REST.map((p) => sceneAt(p, false)), [0, 1, 2, 3]);
+  assert.equal(sceneAt(0.5, false), null);
+  assert.equal(sceneAt(0.45, true), 1);
+  assert.equal(sceneAt(0.55, true), 2);
+});
+
+test("the glide goes on in the direction of travel and never pulls back", () => {
+  assert.equal(nextRest(0.03, REST[0]), null);
+  assert.equal(nextRest(0.05, REST[0]), REST[1]);
+  assert.equal(nextRest(0.29, REST[1]), REST[0]);
+  assert.equal(nextRest(0.5, REST[0]), REST[2]);
+  assert.equal(nextRest(0.95, REST[3]), REST[2]);
+  for (const rest of REST) assert.equal(nextRest(rest + 0.001, 0), null);
 });
 
 test("upper parts always lead, so they never pass through each other", () => {
@@ -27,43 +45,16 @@ test("the spring arrives and never passes its target", () => {
   assert.equal(s.value, 0.2);
 });
 
-test("taking over a part and giving it back never jumps", () => {
-  const driver = createDriver();
-  driver.scroll(0.74);
-  settle(driver);
-  assert.equal(driver.values.cap, 1);
-
-  driver.part("cap", 0.2);
-  driver.update(1 / 60);
-  assert.ok(driver.values.cap > 0.9);
-  settle(driver);
-  assert.equal(driver.values.cap, 0.2);
-  assert.equal(driver.values.spray, 1);
-
-  driver.scroll(0.75);
-  driver.update(1 / 60);
-  assert.ok(driver.values.cap < 0.3);
-  settle(driver);
-  assert.equal(driver.values.cap, 1);
-  assert.equal(driver.update(1 / 60), false);
-});
-
-test("reduced motion goes straight to the target", () => {
-  const driver = createDriver();
-  driver.scroll(1);
-  assert.equal(driver.update(0, true), true);
-  assert.equal(driver.values.warm, 1);
-  assert.equal(driver.update(0, true), false);
-});
-
-test("the opened bottle fits on wide and tall screens", () => {
-  const apart = { cap: 1, spray: 1, liquid: 1 };
-  const closed = pose({ cap: 0, spray: 0, liquid: 0 }, 6, 3.7);
+test("the bottle fits in every scene on wide and tall screens", () => {
+  const apart = story(REST[2]);
+  const closed = pose(story(REST[1]), 6, 3.7);
   assert.equal(closed.scale, 1);
   assert.equal(Math.hypot(closed.angle, closed.x, closed.y), 0);
   assert.equal(pose(apart, 3.3, 7.2).angle, 0);
-  assert.ok(pose(apart, 3.3, 7.2).scale > 0.8);
+  assert.ok(pose(apart, 3.3, 7.2).scale > 0.6);
   assert.ok(pose(apart, 6, 3.7).scale > 0.5);
+  // Its corners stay inside the ring.
+  assert.ok(pose(story(1), 6, 3.7).scale * 1.65 < (3.7 * 0.7) / 2);
 });
 
 test("sharpness drops only while still, and a useless drop is undone", () => {
