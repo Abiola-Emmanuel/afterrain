@@ -1,6 +1,6 @@
 # Afterrain
 
-**Current phase:** 6. Visuals. **Next: the 3D bottle**, on its own, tested on a real phone (build order step 3).
+**Current phase:** 6. Visuals. The 3D bottle is built on its own page, `/bottle` (hidden from search engines). **Next: test it on a real phone** (build order step 3), then the landing page.
 **Done:** phase 4, foundation: Next.js app (JavaScript, Tailwind), Supabase project, database tables and access rules (SQL run by hand in Supabase, copy in `supabase/migrations`), login and account pages with email confirmation off. Sign-up, login and logout work on the live site.
 **Done:** phase 5, features on plain pages: reservations and the admin page (`/admin`) are done and tested, and the race test passed.
 **Live:** https://afterrain-vf4j.vercel.app/
@@ -10,7 +10,7 @@
 - **What it is:** a made-up perfume brand selling one limited-edition scent. A practice project, and the source of our first reusable parts.
 - **Visitor:** someone who likes limited drops and wants a bottle before they run out.
 - **Main action:** reserve a bottle, one per person.
-- **Look:** wet glass, droplets, grey-green light that warms as you scroll.
+- **Look:** wet glass, droplets, violet light that warms to gold as you scroll.
 - **Signature visual:** a 3D glass bottle in the rain.
 
 ### Must have for launch
@@ -73,7 +73,10 @@ Nobody writes to `reservations` or `drops.reserved` directly. The only way in is
 With 1 bottle left, two users reserve at the same moment: exactly one succeeds. Also: a second try by the same user fails, reserving before opening fails, and user B cannot read user A's reservation.
 
 ## Look
-- **Mood:** wet, quiet, green.
+- **Colours, rain (dusk):** background `#6f5c80` to `#3a2e4a` to `#16111f`, liquid `#ab8bd6`, word `#efe6f5`.
+- **Colours, warm:** background stays dark, plum-rose `#7c4a5e` to `#4c2a3c` to `#1d0e19`. Only the liquid (`#f59a12`, glowing) and the light turn gold. Word `#fff4da`.
+- **Mood:** wet, quiet, violet.
+- **Bottle:** the river stone: an uneven, flattened pebble in thick glass, with a smaller dark pebble as its cap. "01 / 90" is engraved low on the front.
 - **Reference:** Auvane (motionsites `3d-website-builder`), chosen by the user. A product rises from its case, turns, opens and closes on scroll.
 - **Signature:** the giant word AFTERRAIN seen through wet glass.
 
@@ -82,7 +85,7 @@ With 1 bottle left, two users reserve at the same moment: exactly one succeeds. 
 |---|---|---|
 | 1. The box | A dark box opens and the bottle lifts out, wet with rain | What it is, countdown, reserve button |
 | 2. The glass | Turns slowly while drops run down | Rain, held in glass |
-| 3. The scent | Comes apart: cap, spray head, liquid | Wet stone, fig leaf, vetiver |
+| 3. The scent | Comes apart: cap, spray head, liquid | Wet stone, violet leaf, vetiver |
 | 4. The drop | Closes again and rests inside a ring that shows bottles left | Live count, reserve button |
 
 ### After the scroll (approved)
@@ -166,3 +169,4 @@ We build together, one step at a time.
 - 2026-12-28: brief approved. First drop is 90 bottles and opens 7 days after launch.
 - 2026-12-28: design reference is Auvane.
 - 2026-12-28: plan approved: four scroll scenes, then five calm sections.
+- 2026-12-28: bottle shape is the river stone, colours are "dusk". Mood changed from green to violet, and fig leaf became violet leaf.
